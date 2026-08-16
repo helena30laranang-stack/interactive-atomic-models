@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Atomic Models</title>
+<style>
+  :root{
+    --bg:#071a33; --panel:#0d2747; --panel2:#12365d; --text:#eef7ff;
+    --muted:#a9c4df; --accent:#5ec8ff; --accent2:#8cf0c2; --border:#2a5279;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; font-family:Segoe UI,Arial,sans-serif;
+    background:radial-gradient(circle at top,#123c66 0,#071a33 55%,#04101f 100%);
+    color:var(--text); display:flex; justify-content:center; padding:22px;
+  }
+  .app{width:min(1150px,100%)}
+  h1{margin:0 0 5px;font-size:clamp(26px,4vw,42px)}
+  .subtitle{margin:0 0 18px;color:var(--muted)}
+  .layout{display:grid;grid-template-columns:300px 1fr;gap:18px}
+  .panel{
+    background:rgba(13,39,71,.94);border:1px solid var(--border);border-radius:18px;
+    box-shadow:0 16px 45px rgba(0,0,0,.28);padding:16px;
+  }
+  .buttons{display:grid;gap:8px}
+  button{
+    border:1px solid var(--border);background:#0c2d50;color:var(--text);
+    padding:11px 12px;border-radius:11px;text-align:left;cursor:pointer;
+    font-weight:600;transition:.18s;
+  }
+  button:hover{background:#16456f;transform:translateY(-1px)}
+  button.active{background:#1b5d88;border-color:var(--accent);box-shadow:0 0 0 2px rgba(94,200,255,.15)}
+  .stage-wrap{display:grid;grid-template-rows:auto 1fr auto;gap:12px}
+  .stage{
+    position:relative;min-height:560px;border-radius:18px;overflow:hidden;
+    background:#020914;border:1px solid #23496c;
+  }
+  canvas{display:block;width:100%;height:100%;min-height:560px}
+  .hud{
+    position:absolute;left:16px;top:14px;right:16px;display:flex;
+    justify-content:space-between;gap:10px;pointer-events:none
+  }
+  .badge{background:rgba(3,16,30,.78);border:1px solid #2c577d;border-radius:10px;padding:8px 11px}
+  .info h2{margin:0 0 5px;font-size:24px}.info p{margin:0;color:var(--muted);line-height:1.45}
+  .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .controls button{text-align:center;width:auto;padding:9px 13px}
+  label{color:var(--muted);font-size:14px}
+  input[type=range]{accent-color:var(--accent);vertical-align:middle}
+  .legend{display:flex;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  .note{margin-top:14px;color:#9fc0dc;font-size:12px;line-height:1.45}
+  @media(max-width:800px){.layout{grid-template-columns:1fr}.stage{min-height:460px}canvas{min-height:460px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Interactive Atomic Models</h1>
+  <p class="subtitle">Explore how scientists' ideas about the atom changed over time.</p>
+
+  <div class="layout">
+    <aside class="panel">
+      <h3 style="margin-top:0">Choose a model</h3>
+      <div id="buttons" class="buttons"></div>
+      <div class="note">
+        <b>Note:</b> Democritus proposed the idea of indivisible particles long before modern atomic theory.
+        The “Neutron Model” here represents the nuclear atom after the neutron was discovered.
+      </div>
+    </aside>
+
+    <main class="panel stage-wrap">
+      <div class="info">
+        <h2 id="title">Democritus' Model</h2>
+        <p id="description"></p>
+      </div>
+
+      <div class="stage">
+        <canvas id="atom"></canvas>
+        <div class="hud">
+          <div class="badge" id="year"></div>
+          <div class="badge" id="status">▶ Animated</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="controls">
+          <button id="play">⏸ Pause</button>
+          <button id="reset">↺ Reset</button>
+          <label>Speed <input id="speed" type="range" min=".25" max="2.5" step=".05" value="1"></label>
+        </div>
+        <div class="legend" style="margin-top:10px">
+          <span><i class="dot" style="background:#ffcf5c"></i>Electron</span>
+          <span><i class="dot" style="background:#ff657a"></i>Proton</span>
+          <span><i class="dot" style="background:#b7c8d8"></i>Neutron</span>
+          <span><i class="dot" style="background:#67d7ff"></i>Positive charge</span>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const models = [
+  {
+    name:"Democritus' Model", year:"c. 400 BCE",
+    desc:"Matter was thought to be made of tiny, indivisible particles called atomos.",
+    type:"democritus"
+  },
+  {
+    name:"Solid Sphere Model", year:"1803",
+    desc:"John Dalton described atoms as tiny, solid, indivisible spheres, with each element having its own kind of atom.",
+    type:"solid"
+  },
+  {
+    name:"Plum-Pudding Model", year:"1904",
+    desc:"J. J. Thomson proposed that electrons were embedded in a diffuse sphere of positive charge.",
+    type:"plum"
+  },
+  {
+    name:"Nuclear Model", year:"1911",
+    desc:"Ernest Rutherford's model placed a tiny, dense, positively charged nucleus at the center of the atom.",
+    type:"nuclear"
+  },
+  {
+    name:"Planetary Model", year:"1913",
+    desc:"Niels Bohr proposed that electrons occupy specific energy levels around the nucleus.",
+    type:"planetary"
+  },
+  {
+    name:"Quantum Model", year:"1926 onward",
+    desc:"The quantum-mechanical model describes electrons as probability clouds rather than fixed circular paths.",
+    type:"quantum"
+  },
+  {
+    name:"Neutron Model", year:"1932",
+    desc:"James Chadwick discovered the neutron, establishing that the nucleus contains both protons and neutrons.",
+    type:"neutron"
+  }
+];
+
+const canvas=document.getElementById("atom"), ctx=canvas.getContext("2d");
+const buttons=document.getElementById("buttons"), title=document.getElementById("title");
+const desc=document.getElementById("description"), year=document.getElementById("year");
+const play=document.getElementById("play"), reset=document.getElementById("reset");
+const speed=document.getElementById("speed"), status=document.getElementById("status");
+let selected=0, running=true, t=0, particles=[];
+
+models.forEach((m,i)=>{
+  const b=document.createElement("button");
+  b.textContent=`${i+1}. ${m.name}`;
+  b.onclick=()=>selectModel(i);
+  buttons.appendChild(b);
+});
+
+function selectModel(i){
+  selected=i; t=0; particles=[];
+  [...buttons.children].forEach((b,j)=>b.classList.toggle("active",j===i));
+  const m=models[i]; title.textContent=m.name; desc.textContent=m.desc; year.textContent=m.year;
+  if(!running){status.textContent="⏸ Paused"} else status.textContent="▶ Animated";
+}
+selectModel(0);
+
+function resize(){
+  const d=devicePixelRatio||1, r=canvas.getBoundingClientRect();
+  canvas.width=Math.max(1,Math.floor(r.width*d));
+  canvas.height=Math.max(1,Math.floor(r.height*d));
+  ctx.setTransform(d,0,0,d,0,0);
+}
+addEventListener("resize",resize); resize();
+
+function circle(x,y,r,fill,stroke=null,lw=1){
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+  if(fill){ctx.fillStyle=fill;ctx.fill()}
+  if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}
+}
+function nucleus(x,y,withNeutrons=true){
+  const p=withNeutrons?10:6;
+  for(let i=0;i<p;i++){
+    const a=i*2.399, rr= i<5?18:31;
+    const x2=x+Math.cos(a)*rr, y2=y+Math.sin(a)*rr;
+    circle(x2,y2,11,i%2===0?"#ff657a":"#b7c8d8");
+  }
+}
+function electron(x,y,r=5){
+  circle(x,y,r,"#ffcf5c"); circle(x,y,r+3,null,"rgba(255,207,92,.2)",2);
+}
+function orbit(cx,cy,r){
+  ctx.beginPath();ctx.ellipse(cx,cy,r,r*.55,0,0,Math.PI*2);
+  ctx.strokeStyle="rgba(103,215,255,.35)";ctx.lineWidth=1.5;ctx.stroke();
+}
+
+function drawBackground(w,h){
+  ctx.fillStyle="#020914";ctx.fillRect(0,0,w,h);
+  const g=ctx.createRadialGradient(w/2,h/2,10,w/2,h/2,Math.max(w,h)*.65);
+  g.addColorStop(0,"rgba(30,92,132,.20)");g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+}
+
+function draw(){
+  const w=canvas.clientWidth,h=canvas.clientHeight,cx=w/2,cy=h/2;
+  drawBackground(w,h);
+  const m=models[selected].type, s=Number(speed.value), time=t*s;
+
+  if(m==="democritus"){
+    const r=Math.min(w,h)*.18;
+    circle(cx,cy,r,"#9aa9b8","#d9edf7",2);
+    ctx.fillStyle="#173a59";ctx.font="bold 18px Segoe UI";ctx.textAlign="center";
+    ctx.fillText("ATOMOS",cx,cy+6);
+    // subtle rotation/shine to show interactivity
+    circle(cx+r*.3*Math.cos(time),cy+r*.3*Math.sin(time),5,"#fff");
+  }
+
+  if(m==="solid"){
+    const r=Math.min(w,h)*.2;
+    circle(cx,cy,r,"#6b89a3","#c9e9ff",2);
+    for(let i=0;i<8;i++){
+      const a=time*.3+i*Math.PI/4;
+      circle(cx+Math.cos(a)*r*.58,cy+Math.sin(a)*r*.58,3,"rgba(255,255,255,.5)");
+    }
+    ctx.fillStyle="#dceeff";ctx.font="16px Segoe UI";ctx.textAlign="center";
+    ctx.fillText("solid, indivisible sphere",cx,cy+r+34);
+  }
+
+  if(m==="plum"){
+    const r=Math.min(w,h)*.24;
+    circle(cx,cy,r,"#7f5ea8","#d6b8ff",2);
+    for(let i=0;i<18;i++){
+      const a=i*2.399;
+      const rr=r*(.2+.68*((i*17)%10)/10);
+      circle(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr,7,"#ffcf5c","#ffeeb0",1);
+    }
+    for(let i=0;i<8;i++){
+      const a=time*.15+i*Math.PI/4;
+      circle(cx+Math.cos(a)*r*.55,cy+Math.sin(a)*r*.55,3,"#67d7ff");
+    }
+  }
+
+  if(m==="nuclear"){
+    nucleus(cx,cy,false);
+    const R=Math.min(w,h)*.28;
+    for(let i=0;i<5;i++){
+      const a=time*.35+i*1.257;
+      electron(cx+Math.cos(a)*R,cy+Math.sin(a)*R*.55,5);
+    }
+    ctx.setLineDash([5,7]); orbit(cx,cy,R); ctx.setLineDash([]);
+  }
+
+  if(m==="planetary"){
+    nucleus(cx,cy,false);
+    const Rs=[Math.min(w,h)*.17,Math.min(w,h)*.29,Math.min(w,h)*.39];
+    Rs.forEach((R,k)=>{
+      ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.strokeStyle="rgba(103,215,255,.35)";
+      ctx.lineWidth=1.5;ctx.stroke();
+      const count=[2,8,2][k];
+      for(let i=0;i<count;i++){
+        const a=time*(.8/(k+1))+i*Math.PI*2/count;
+        electron(cx+Math.cos(a)*R,cy+Math.sin(a)*R,5);
+      }
+    });
+  }
+
+  if(m==="quantum"){
+    nucleus(cx,cy,false);
+    const maxR=Math.min(w,h)*.4;
+    for(let i=0;i<850;i++){
+      const a=i*12.9898;
+      const rad=Math.sqrt((i%1000)/1000)*maxR;
+      const px=cx+Math.cos(a+time*.02)*rad;
+      const py=cy+Math.sin(a+time*.02)*rad*.72;
+      const density=Math.exp(-rad/maxR*3.2);
+      if((i%100)/100 < density*.72) circle(px,py,1.2,"rgba(103,215,255,.30)");
+    }
+    for(let i=0;i<4;i++){
+      const a=time*.15+i*Math.PI/2;
+      electron(cx+Math.cos(a)*maxR*.28,cy+Math.sin(a)*maxR*.2,4);
+    }
+  }
+
+  if(m==="neutron"){
+    nucleus(cx,cy,true);
+    const R=Math.min(w,h)*.32;
+    for(let i=0;i<6;i++){
+      const a=time*.25+i*Math.PI/3;
+      electron(cx+Math.cos(a)*R,cy+Math.sin(a)*R*.55,5);
+    }
+    ctx.setLineDash([5,7]);orbit(cx,cy,R);ctx.setLineDash([]);
+    ctx.fillStyle="#b7c8d8";ctx.font="14px Segoe UI";ctx.textAlign="left";
+    ctx.fillText("N = neutron",cx+45,cy-42);
+    ctx.fillStyle="#ff657a";ctx.fillText("P = proton",cx+45,cy-20);
+  }
+}
+
+function loop(){
+  if(running)t+=.025;
+  draw();requestAnimationFrame(loop);
+}
+play.onclick=()=>{
+  running=!running;
+  play.textContent=running?"⏸ Pause":"▶ Play";
+  status.textContent=running?"▶ Animated":"⏸ Paused";
+};
+reset.onclick=()=>{t=0;draw()};
+loop();
+</script>
+</body>
+</html>
